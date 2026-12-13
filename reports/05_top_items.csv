@@ -1,0 +1,13 @@
+sku,category,units,overall_rank,cumulative_share_pct,stock_status
+SKU-016,المشروبات والمياه,1932.0,1,9.3,reorder now
+SKU-047,المجمدات,1104.0,2,14.7,reorder now
+SKU-002,صوصات الجبن,1062.0,3,19.8,ok
+SKU-022,المجمدات,886.0,4,24.1,reorder now
+SKU-013,المناديل والورقيات,803.0,5,28.0,reorder now
+SKU-004,المجمدات,740.0,6,31.6,no stock figure
+SKU-006,الالبان والعصائر,643.0,7,34.7,ok
+SKU-032,الكافين,616.0,8,37.7,reorder now
+SKU-008,المجمدات,599.0,9,40.6,reorder now
+SKU-007,المجمدات,555.0,10,43.2,no stock figure
+SKU-005,المجمدات,511.0,11,45.7,no stock figure
+SKU-053,المجمدات,495.0,12,48.1,reorder now

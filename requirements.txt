@@ -1,0 +1,2 @@
+# The warehouse and the dashboard use the standard library only.
+# scripts/report.py draws SVG by hand, so there is nothing to install.

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retail sales, in SQL</title>
+<style>
+  :root { --ink:#16202a; --muted:#5b6b7a; --line:#e3e8ee; --bg:#fbfcfd; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:linear-gradient(135deg,#1f3b57,#2f6f9f); color:#fff; padding:44px 28px 34px; }
+  header h1 { margin:0 0 6px; font-size:30px; }
+  header p { margin:0; opacity:.85; max-width:70ch; }
+  main { max-width:1040px; margin:0 auto; padding:28px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px 24px; margin-bottom:22px; }
+  h2 { font-size:19px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:14px; margin:0 0 16px; }
+  .kpis { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:22px; }
+  .kpi { flex:1 1 200px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  .kpi-value { font-size:26px; font-weight:600; color:#1f3b57; }
+  .kpi-label { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .kpi-note { font-size:13px; color:var(--muted); margin-top:4px; }
+  svg { width:100%; height:auto; display:block; }
+  .value { font-size:11px; text-anchor:middle; fill:#16202a; }
+  .label { font-size:11px; text-anchor:middle; fill:#5b6b7a; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; font-weight:600; color:var(--muted); border-bottom:1px solid var(--line); padding:8px 10px; font-size:13px; }
+  td { padding:7px 10px; border-bottom:1px solid #f0f3f6; }
+  tr:last-child td { border-bottom:none; }
+  details { margin-top:14px; }
+  summary { cursor:pointer; color:#2f6f9f; font-size:14px; }
+  pre { background:#0f1c26; color:#d6e4ef; padding:14px 16px; border-radius:8px; overflow:auto; font-size:12.5px; line-height:1.5; }
+  footer { color:var(--muted); font-size:13px; text-align:center; padding:10px 0 40px; }
+</style></head>
+<body>
+<header>
+  <h1>Retail sales, in SQL</h1>
+  <p>60 SKUs, 73 days of a distributor's own anonymised exports, loaded into a small star schema and asked the questions a buyer asks: what moved, when does the week peak, what needs reordering, and where is the catalogue concentrated.</p>
+</header>
+<main>
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-value">20,672</div><div class="kpi-label">Units sold</div><div class="kpi-note">73 days, 60 SKUs</div></div>
+    <div class="kpi"><div class="kpi-value">60</div><div class="kpi-label">SKUs</div><div class="kpi-note">five categories</div></div>
+    <div class="kpi"><div class="kpi-value">31</div><div class="kpi-label">Class A SKUs</div><div class="kpi-note">80% of all units</div></div>
+    <div class="kpi"><div class="kpi-value">35</div><div class="kpi-label">Need reorder</div><div class="kpi-note">13 SKUs have no stock figure</div></div>
+  </div>
+
+  <section>
+    <h2>Units by month</h2>
+    <p class="sub">October is a partial month in the export, so the drop is the calendar, not the business.</p>
+    <svg viewBox="0 0 620 220" role="img"><rect x="73.3" y="16.0" width="60.0" height="174.0" fill="#1f3b57" rx="2"/><text x="103.3" y="10.0" class="value">9152</text><text x="103.3" y="208" class="label">2026-10</text><rect x="280.0" y="32.7" width="60.0" height="157.3" fill="#2f6f9f" rx="2"/><text x="310.0" y="26.7" class="value">8275</text><text x="310.0" y="208" class="label">2026-11</text><rect x="486.7" y="128.3" width="60.0" height="61.7" fill="#5b9bd5" rx="2"/><text x="516.7" y="122.3" class="value">3246</text><text x="516.7" y="208" class="label">2026-12</text></svg>
+    <details><summary>SQL behind this chart</summary><pre>-- Monthly units sold, with month-over-month growth.
+-- Window function: LAG reads the previous month without a self-join.
+SELECT d.year || &#x27;-&#x27; || printf(&#x27;%02d&#x27;, d.month)          AS month,
+       ROUND(SUM(f.units), 0)                            AS units,
+       ROUND(LAG(SUM(f.units)) OVER (ORDER BY d.year, d.month), 0) AS previous_month,
+       ROUND(100.0 * (SUM(f.units) - LAG(SUM(f.units)) OVER (ORDER BY d.year, d.month))
+             / NULLIF(LAG(SUM(f.units)) OVER (ORDER BY d.year, d.month), 0), 1) AS growth_pct
+FROM fact_sales f
+JOIN dim_date d USING (date_key)
+GROUP BY d.year, d.month
+ORDER BY d.year, d.month;
+</pre></details>
+  </section>
+
+  <section>
+    <h2>Which days carry the week</h2>
+    <p class="sub">Average units per item-day, by weekday. This is the shape a delivery schedule has to match.</p>
+    <svg viewBox="0 0 620 220" role="img"><rect x="16.8" y="89.2" width="54.9" height="100.8" fill="#1f3b57" rx="2"/><text x="44.3" y="83.2" class="value">2651</text><text x="44.3" y="208" class="label">Mon</text><rect x="105.4" y="79.2" width="54.9" height="110.8" fill="#2f6f9f" rx="2"/><text x="132.9" y="73.2" class="value">2916</text><text x="132.9" y="208" class="label">Tue</text><rect x="194.0" y="80.6" width="54.9" height="109.4" fill="#5b9bd5" rx="2"/><text x="221.4" y="74.6" class="value">2879</text><text x="221.4" y="208" class="label">Wed</text><rect x="282.5" y="25.1" width="54.9" height="164.9" fill="#8ab4d8" rx="2"/><text x="310.0" y="19.1" class="value">4338</text><text x="310.0" y="208" class="label">Thu</text><rect x="371.1" y="184.9" width="54.9" height="5.1" fill="#b7d3ea" rx="2"/><text x="398.6" y="178.9" class="value">133</text><text x="398.6" y="208" class="label">Fri</text><rect x="459.7" y="16.0" width="54.9" height="174.0" fill="#dbe9f5" rx="2"/><text x="487.1" y="10.0" class="value">4578</text><text x="487.1" y="208" class="label">Sat</text><rect x="548.3" y="69.2" width="54.9" height="120.8" fill="#1f3b57" rx="2"/><text x="575.7" y="63.2" class="value">3178</text><text x="575.7" y="208" class="label">Sun</text></svg>
+    <details><summary>SQL behind this chart</summary><pre>-- Which days carry the week. This is what a delivery schedule is built on.
+SELECT d.weekday_num,
+       d.weekday_name,
+       ROUND(SUM(f.units), 0)                                          AS units,
+       ROUND(100.0 * SUM(f.units) / (SELECT SUM(units) FROM fact_sales), 1) AS share_pct,
+       ROUND(AVG(f.units), 2)                                          AS avg_per_item_day,
+       COUNT(*)                                                        AS item_days
+FROM fact_sales f
+JOIN dim_date d USING (date_key)
+GROUP BY d.weekday_num, d.weekday_name
+ORDER BY d.weekday_num;
+</pre></details>
+  </section>
+
+  <section>
+    <h2>Reorder risk</h2>
+    <p class="sub">Items with a stock figure that sit below their reorder point (7-day lead time plus a 1.65-sigma safety buffer), worst cover first.</p>
+    <table><thead><tr><th>SKU</th><th>Category</th><th>On hand</th><th>Reorder point</th><th>Daily rate (28d)</th><th>Days of cover</th><th>Units to order</th></tr></thead><tbody><tr><td>SKU-039</td><td>المجمدات</td><td>1</td><td>78</td><td>8.7</td><td>0.2</td><td>77</td></tr><tr><td>SKU-053</td><td>المجمدات</td><td>2</td><td>82</td><td>7.9</td><td>0.3</td><td>80</td></tr><tr><td>SKU-059</td><td>المجمدات</td><td>1</td><td>43</td><td>4.2</td><td>0.3</td><td>42</td></tr><tr><td>SKU-010</td><td>الالبان والعصائر</td><td>3</td><td>64</td><td>4.8</td><td>0.5</td><td>61</td></tr><tr><td>SKU-022</td><td>المجمدات</td><td>6</td><td>139</td><td>8.5</td><td>0.5</td><td>133</td></tr><tr><td>SKU-032</td><td>الكافين</td><td>4</td><td>93</td><td>6.4</td><td>0.5</td><td>89</td></tr><tr><td>SKU-047</td><td>المجمدات</td><td>9</td><td>150</td><td>11.6</td><td>0.6</td><td>141</td></tr><tr><td>SKU-020</td><td>المجمدات</td><td>5</td><td>45</td><td>3.2</td><td>1.3</td><td>40</td></tr><tr><td>SKU-036</td><td>المجمدات</td><td>6</td><td>54</td><td>4.6</td><td>1.3</td><td>48</td></tr><tr><td>SKU-030</td><td>المشروبات والمياه</td><td>7</td><td>60</td><td>4.2</td><td>1.4</td><td>53</td></tr><tr><td>SKU-025</td><td>المجمدات</td><td>2</td><td>24</td><td>1</td><td>1.5</td><td>22</td></tr><tr><td>SKU-043</td><td>المجمدات</td><td>6</td><td>50</td><td>3.8</td><td>1.5</td><td>44</td></tr></tbody></table>
+    <details><summary>SQL behind this chart</summary><pre>-- Items that need a purchase order, worst cover first.
+-- The reorder point and the cover come from the v_item_stats view, so this
+-- query and the dashboard cannot disagree about what &quot;low stock&quot; means.
+SELECT sku,
+       category,
+       ROUND(on_hand, 0)          AS on_hand,
+       ROUND(reorder_point, 0)    AS reorder_point,
+       ROUND(avg_daily_units_28, 2) AS daily_rate_28d,
+       days_of_cover,
+       stock_status,
+       ROUND(reorder_point - on_hand, 0) AS units_to_order
+FROM v_item_stats
+WHERE stock_status IN (&#x27;reorder now&#x27;, &#x27;watch&#x27;)
+  AND on_hand &gt; 0
+ORDER BY days_of_cover IS NULL, days_of_cover ASC
+LIMIT 20;
+</pre></details>
+  </section>
+
+  <section>
+    <h2>How concentrated the catalogue is</h2>
+    <p class="sub">ABC on units sold. 31 SKUs carry 80% of the volume, which is where the purchasing attention belongs.</p>
+    <table><thead><tr><th>Class</th><th>SKUs</th><th>Units</th><th>Share %</th><th>Rank from</th><th>Rank to</th></tr></thead><tbody><tr><td>A</td><td>31</td><td>16,455</td><td>79.6</td><td>1</td><td>31</td></tr><tr><td>B</td><td>18</td><td>3,096</td><td>15</td><td>32</td><td>49</td></tr><tr><td>C</td><td>11</td><td>1,122</td><td>5.4</td><td>50</td><td>60</td></tr></tbody></table>
+    <details><summary>SQL behind this chart</summary><pre>-- ABC on units: how concentrated is the catalogue, and what does class A need.
+SELECT abc_class,
+       COUNT(*)                                    AS skus,
+       ROUND(SUM(units), 0)                        AS units,
+       ROUND(100.0 * SUM(units) / (SELECT SUM(units) FROM v_abc), 1) AS share_pct,
+       MIN(position)                               AS first_rank,
+       MAX(position)                               AS last_rank
+FROM v_abc
+GROUP BY abc_class
+ORDER BY abc_class;
+</pre></details>
+  </section>
+
+  <section>
+    <h2>Top items</h2>
+    <p class="sub">The top twelve by units, with a running share of the total and the stock status each one is in.</p>
+    <table><thead><tr><th>SKU</th><th>Category</th><th>Units</th><th>Rank</th><th>Cumulative %</th><th>Stock</th></tr></thead><tbody><tr><td>SKU-016</td><td>المشروبات والمياه</td><td>1,932</td><td>1</td><td>9.3</td><td>reorder now</td></tr><tr><td>SKU-047</td><td>المجمدات</td><td>1,104</td><td>2</td><td>14.7</td><td>reorder now</td></tr><tr><td>SKU-002</td><td>صوصات الجبن</td><td>1,062</td><td>3</td><td>19.8</td><td>ok</td></tr><tr><td>SKU-022</td><td>المجمدات</td><td>886</td><td>4</td><td>24.1</td><td>reorder now</td></tr><tr><td>SKU-013</td><td>المناديل والورقيات</td><td>803</td><td>5</td><td>28</td><td>reorder now</td></tr><tr><td>SKU-004</td><td>المجمدات</td><td>740</td><td>6</td><td>31.6</td><td>no stock figure</td></tr><tr><td>SKU-006</td><td>الالبان والعصائر</td><td>643</td><td>7</td><td>34.7</td><td>ok</td></tr><tr><td>SKU-032</td><td>الكافين</td><td>616</td><td>8</td><td>37.7</td><td>reorder now</td></tr><tr><td>SKU-008</td><td>المجمدات</td><td>599</td><td>9</td><td>40.6</td><td>reorder now</td></tr><tr><td>SKU-007</td><td>المجمدات</td><td>555</td><td>10</td><td>43.2</td><td>no stock figure</td></tr><tr><td>SKU-005</td><td>المجمدات</td><td>511</td><td>11</td><td>45.7</td><td>no stock figure</td></tr><tr><td>SKU-053</td><td>المجمدات</td><td>495</td><td>12</td><td>48.1</td><td>reorder now</td></tr></tbody></table>
+    <details><summary>SQL behind this chart</summary><pre>-- Top 12 items by units, with their share and their stock status.
+-- RANK gives the position inside the whole catalogue; the running total shows
+-- how quickly the list concentrates.
+SELECT i.sku,
+       i.category,
+       ROUND(SUM(f.units), 0) AS units,
+       RANK() OVER (ORDER BY SUM(f.units) DESC) AS overall_rank,
+       ROUND(100.0 * SUM(SUM(f.units)) OVER (ORDER BY SUM(f.units) DESC ROWS UNBOUNDED PRECEDING)
+             / (SELECT SUM(units) FROM fact_sales), 1) AS cumulative_share_pct,
+       st.stock_status
+FROM fact_sales f
+JOIN dim_item i USING (item_key)
+JOIN v_item_stats st ON st.sku = i.sku
+GROUP BY i.sku, i.category, st.stock_status
+ORDER BY units DESC
+LIMIT 12;
+</pre></details>
+  </section>
+
+  <footer>Generated by <code>scripts/report.py</code> from <code>retail.db</code>. Every figure on this page comes from one of the queries in <code>sql/</code>.</footer>
+</main>
+</body></html>

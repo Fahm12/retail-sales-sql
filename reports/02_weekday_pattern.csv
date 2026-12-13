@@ -1,0 +1,8 @@
+weekday_num,weekday_name,units,share_pct,avg_per_item_day,item_days
+0,Monday,2651.0,12.8,4.42,600
+1,Tuesday,2916.0,14.1,4.86,600
+2,Wednesday,2879.0,13.9,4.8,600
+3,Thursday,4338.0,21.0,6.57,660
+4,Friday,133.0,0.6,0.2,660
+5,Saturday,4578.0,22.1,6.94,660
+6,Sunday,3178.0,15.4,5.3,600
